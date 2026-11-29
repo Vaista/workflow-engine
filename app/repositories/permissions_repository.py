@@ -3,7 +3,7 @@ from sqlalchemy import select, and_
 from uuid import UUID
 
 from app.models.organization import OrganizationUnits
-from app.models.rbac import Permissions, RolePermissions, TeamRoles, UserRoles, Teams, UserTeams, Roles
+from app.models.rbac import Permissions, RolePermissions, TeamRoles, UserRoles, Teams, UserTeams, Roles, PlatformAdmins
 from app.models.user import Users
 
 
@@ -68,3 +68,10 @@ class PermissionRepository:
         team_permissions = self.session.execute(stmt).scalars().all()
 
         return set(user_permissions) | set(team_permissions)
+
+    def is_plateform_admin(self, user_id: UUID) -> bool:
+
+        stmt = select(PlatformAdmins).where(PlatformAdmins.user_id == user_id)
+
+        result = self.session.execute(stmt).scalars().first()
+        return result is not None

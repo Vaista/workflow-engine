@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, status
 
-from app.provider.auth import get_current_user
+from app.provider.auth import get_current_user, is_platform_admin, require_permission
 from app.provider.services import get_organization_service
 from app.schemas.auth import CurrentUser
 from app.services.organization_service import OrganizationService
@@ -18,7 +18,7 @@ organizations_router = APIRouter(prefix="/organizations", tags=["Organizations"]
         )
 def get_organization(
     organization_id: int,
-    current_user: CurrentUser = Depends(get_current_user),
+    current_user: CurrentUser = Depends(require_permission("organization:read")),
     organization_service: OrganizationService = Depends(get_organization_service)
     ):
     return organization_service.get_organization(organization_id)
@@ -29,7 +29,7 @@ def get_organization(
         )
 def create_organization(
     organization: OrganizationCreate,
-    current_user: CurrentUser = Depends(get_current_user),
+    current_user: CurrentUser = Depends(is_platform_admin),
     organization_service: OrganizationService = Depends(get_organization_service)
     ):
     return organization_service.create_organization(organization)
@@ -41,7 +41,7 @@ def create_organization(
 def create_organization_unit(
     organization_id: int,
     unit: OrganizationUnitCreate,
-    current_user: CurrentUser = Depends(get_current_user),
+    current_user: CurrentUser = Depends(require_permission("organization:create")),
     organization_service: OrganizationService = Depends(get_organization_service)
     ):
     return organization_service.create_organization_unit(organization_id, unit)

@@ -98,3 +98,9 @@ class TeamRoles(Base):
                 name="uq_team_role",
             ),
         )
+
+
+class PlatformAdmins(Base):
+    __tablename__ = "platform_admins"
+
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.user_id"), primary_key=True)

@@ -49,7 +49,7 @@ def create_workflow(
 def update_workflow(
     workflow_id: int,
     workflow: WorkflowCreate,
-    current_user: CurrentUser = Depends(get_current_user),
+    current_user: CurrentUser = Depends(require_permission("workflow:update")),
     workflow_service: WorkflowService = Depends(get_workflow_service)
 ):
     updated_workflow = workflow_service.update_workflow(workflow_id, workflow, current_user)
@@ -71,7 +71,7 @@ def update_workflow(
 )
 def delete_workflow(
     workflow_id: int,
-    current_user: CurrentUser = Depends(get_current_user),
+    current_user: CurrentUser = Depends(require_permission("workflow:delete")),
     workflow_service: WorkflowService = Depends(get_workflow_service)
 ):
     result = workflow_service.delete_workflow(workflow_id, current_user)
@@ -86,7 +86,7 @@ def delete_workflow(
 )
 def get_workflow(
     workflow_id: int,
-    current_user: CurrentUser = Depends(get_current_user),
+    current_user: CurrentUser = Depends(require_permission("workflow:read")),
     workflow_service: WorkflowService = Depends(get_workflow_service)
 ):
     workflow = workflow_service.get_workflow_by_id(workflow_id, current_user)

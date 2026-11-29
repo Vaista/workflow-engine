@@ -3,6 +3,7 @@ from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 import jwt
 
+from app.exceptions.exceptions.auth import UserNotAuthorizedException, UserNotAuthenticatedException
 from app.repositories.user_repository import UserRepository
 from app.repositories.permissions_repository import PermissionRepository
 from app.provider.services import get_user_repository, get_permission_repository
@@ -18,11 +19,7 @@ def get_current_user(
     credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme),
     user_repository: UserRepository = Depends(get_user_repository),
 ):
-    unauthorized = HTTPException(
-        status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="Invalid or expired token",
-        headers={"WWW-Authenticate": "Bearer"},
-    )
+    unauthorized = UserNotAuthenticatedException()
 
     try:
         payload = decode_access_token(
@@ -60,11 +57,18 @@ def require_permission(permission: str):
         )
 
         if permission not in permissions:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Insufficient permissions",
-            )
+            raise UserNotAuthorizedException()
 
         return current_user
 
     return check_permission
+
+def is_platform_admin(
+    current_user: Users = Depends(get_current_user),
+    permission_repository: PermissionRepository = Depends(get_permission_repository),
+) -> Users:
+
+    if not permission_repository.is_plateform_admin(current_user.user_id):
+        raise UserNotAuthorizedException()
+
+    return current_user

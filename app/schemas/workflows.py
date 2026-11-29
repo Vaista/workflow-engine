@@ -15,8 +15,6 @@ class WorkflowCreate(BaseModel):
 
 
 class WorkflowFetch(BaseModel):
-    org_id: int
-    org_unit_id: int | None = None
     name: str | None = None
     region: list[str] = None
     created_by: UUID | None = None

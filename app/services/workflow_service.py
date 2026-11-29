@@ -6,6 +6,7 @@ from app.schemas.workflows import WorkflowCreate, WorkflowFetch, FetchWorkflowRe
 from app.schemas.auth import CurrentUser
 from app.models.workflow import Workflow
 from app.exceptions.exceptions.workflows import WorkflowAlreadyExists, WorkflowNotFound
+from app.exceptions.exceptions.auth import UserNotAuthorizedException
 
 
 class WorkflowService:
@@ -72,6 +73,9 @@ class WorkflowService:
             if not existing_workflow:
                 raise WorkflowNotFound()
 
+            if (existing_workflow.org_id != current_user.org_id) or (existing_workflow.org_unit_id != current_user.org_unit_id):
+                raise UserNotAuthorizedException()
+
             # Update the workflow details
             existing_workflow.name = workflow.name
             existing_workflow.description = workflow.description
@@ -100,7 +104,7 @@ class WorkflowService:
 
     def fetch_workflow(self, workflow: WorkflowFetch, current_user: CurrentUser):
 
-        rows = self.workflow_repository.fetch_workflow_by_search_criteria(workflow)
+        rows = self.workflow_repository.fetch_workflow_by_search_criteria(workflow, current_user)
 
         return [
             FetchWorkflowResponse(
@@ -122,7 +126,7 @@ class WorkflowService:
     def get_workflow_by_id(self, workflow_id: int, current_user: CurrentUser):
         """Get a workflow by its ID"""
 
-        workflow = self.workflow_repository.get_workflow_by_id(workflow_id)
+        workflow = self.workflow_repository.get_workflow_by_id(workflow_id, current_user.org_id, current_user.org_unit_id)
 
         if not workflow:
             raise WorkflowNotFound()
@@ -134,6 +138,11 @@ class WorkflowService:
         """Delete a workflow by its ID"""
 
         try:
+            workflow = self.workflow_repository.get_workflow_by_id(workflow_id)
+
+            if (workflow.org_id != current_user.org_id) or (workflow.org_unit_id != current_user.org_unit_id):
+                raise UserNotAuthorizedException()
+
             self.workflow_repository.delete(workflow_id, current_user.user_id)
             self.session.commit()
             return {"status": "success", "message": f"Workflow with ID {workflow_id} has been deleted."}

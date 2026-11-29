@@ -40,7 +40,6 @@ class OrganizationService:
             if not region: 
                 raise RegionNotFoundException(region_code)
             name = unit.name
-            address = unit.address
             if not org:
                 raise OrganizationNotFoundException()
             unit_name = self.organization_repository.get_organization_unit_by_name(organization_id, region.region_id, name)

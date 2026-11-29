@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, status
 
-from app.provider.auth import get_current_user
+from app.provider.auth import is_platform_admin
 from app.schemas.auth import CurrentUser
 from app.schemas.region import RegionResponse
 from app.services.region_service import RegionService
@@ -16,7 +16,7 @@ regions_router = APIRouter(prefix="/regions", tags=["Regions"])
     response_model=list[RegionResponse]
 )
 def get_regions(
-    current_user: CurrentUser = Depends(get_current_user),
+    current_user: CurrentUser = Depends(is_platform_admin),
     region_service: RegionService = Depends(get_region_service)
 ):
     """

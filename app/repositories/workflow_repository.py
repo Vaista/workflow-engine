@@ -4,6 +4,7 @@ from uuid import UUID
 
 from app.exceptions.exceptions.workflows import WorkflowNotFound
 from app.schemas.workflows import WorkflowFetch
+from app.schemas.auth import CurrentUser
 from app.models.organization import Organizations, OrganizationUnits
 from app.models.user import Users
 from app.models.workflow import Workflow, WorkflowRegion
@@ -23,7 +24,7 @@ class WorkflowRepository:
         self.session.flush()
         return workflow
 
-    def get_workflow_by_id(self, workflow_id: int):
+    def get_workflow_by_id(self, workflow_id: int, org_id: int, org_unit_id: int):
         # Retrieve a workflow by its ID
         stmt = (
             select(Workflow)
@@ -31,7 +32,7 @@ class WorkflowRepository:
                 selectinload(Workflow.steps)
                 ,selectinload(Workflow.regions).selectinload(WorkflowRegion.region)
             )
-            .where(Workflow.id == workflow_id, Workflow.is_deleted==False)
+            .where(Workflow.id == workflow_id, Workflow.org_id == org_id, Workflow.org_unit_id != org_unit_id, Workflow.is_deleted==False)
         )
         result = self.session.execute(stmt).scalar_one_or_none()
         return result
@@ -60,7 +61,7 @@ class WorkflowRepository:
         result = self.session.execute(stmt).scalar_one_or_none()
         return result
 
-    def fetch_workflow_by_search_criteria(self, workflow: WorkflowFetch):
+    def fetch_workflow_by_search_criteria(self, workflow: WorkflowFetch, user: CurrentUser):
 
         query = select(
             Workflow,
@@ -69,10 +70,8 @@ class WorkflowRepository:
             OrganizationUnits.name.label("org_unit_name"),
         ).distinct()
 
-        query = query.where(Workflow.org_id == workflow.org_id)
-
-        if workflow.org_unit_id:
-            query = query.where(Workflow.org_unit_id == workflow.org_unit_id)
+        query = query.where(Workflow.org_id == user.org_id)
+        query = query.where(Workflow.org_unit_id == user.org_unit_id)
 
         if workflow.name:
             query = query.where(Workflow.name.ilike(f"%{workflow.name}%"))

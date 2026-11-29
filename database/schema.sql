@@ -84,6 +84,10 @@ CREATE TABLE team_roles (
     CONSTRAINT uq_team_role UNIQUE (team_id, role_id)
 );
 
+CREATE TABLE platform_admins (
+    user_id UUID PRIMARY KEY REFERENCES users(user_id)
+);
+
 CREATE TABLE workflows (
     id SERIAL PRIMARY KEY NOT NULL,
     org_id int REFERENCES organizations(org_id),
