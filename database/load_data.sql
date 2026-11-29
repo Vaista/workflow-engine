@@ -37,8 +37,8 @@ TRUNCATE TABLE regions RESTART IDENTITY CASCADE;
 -- REGIONS (UNIQUE name)
 -- =========================================================
 
-INSERT INTO regions(name)
-SELECT 'R' || gs
+INSERT INTO regions(name, code)
+SELECT 'R' || gs, 'C' || gs
 FROM generate_series(1,20) gs;
 
 -- =========================================================
@@ -65,11 +65,18 @@ SELECT
 FROM organizations o
 CROSS JOIN generate_series(1,10) u;
 
+UPDATE users u
+SET org_id = ou.org_id
+FROM organization_units ou
+WHERE u.org_unit_id = ou.org_unit_id
+  AND u.org_id IS DISTINCT FROM ou.org_id;
+
 -- =========================================================
 -- USERS (500K) UNIQUE email
 -- =========================================================
 
 INSERT INTO users(
+    org_id,
     org_unit_id,
     name,
     email,
@@ -79,6 +86,7 @@ INSERT INTO users(
     is_active
 )
 SELECT
+    ((gs - 1) % 5000) + 1,
     ((gs - 1) % 5000) + 1,
     'User ' || gs,
     'user' || gs || '@mail.com',
@@ -116,14 +124,27 @@ FROM users u;
 -- PERMISSIONS (UNIQUE)
 -- =========================================================
 
-INSERT INTO permissions(name)
+INSERT INTO permissions (name)
 VALUES
-('create'),
-('read'),
-('update'),
-('delete'),
-('approve'),
-('execute');
+    ('workflow:create'),
+    ('workflow:read'),
+    ('workflow:update'),
+    ('workflow:delete'),
+    ('workflow:approve'),
+    ('workflow:execute'),
+
+    ('workflow_step:create'),
+    ('workflow_step:read'),
+    ('workflow_step:update'),
+    ('workflow_step:delete'),
+
+    ('workflow_run:read'),
+    ('workflow_run:cancel'),
+
+    ('user:create'),
+    ('user:read'),
+    ('user:update'),
+    ('user:deactivate');
 
 -- =========================================================
 -- ROLES UNIQUE(org_id,name)
@@ -148,23 +169,170 @@ CROSS JOIN (
 -- ROLE PERMISSIONS UNIQUE(role_id, permission_id)
 -- =========================================================
 
-INSERT INTO role_permissions(role_id, permission_id)
-SELECT
-    r.id,
-    p.id
+-- 3. Assign permissions to roles.
+WITH role_permission_matrix AS (
+    SELECT *
+    FROM (
+        VALUES
+        (
+            'Manager',
+            ARRAY[
+                'workflow:create',
+                'workflow:read',
+                'workflow:update',
+                'workflow:approve',
+                'workflow:execute',
+                'workflow_step:create',
+                'workflow_step:read',
+                'workflow_step:update',
+                'workflow_step:delete',
+                'workflow_run:read',
+                'user:read'
+            ]
+        ),
+        (
+            'Reviewer',
+            ARRAY[
+                'workflow:read',
+                'workflow:approve',
+                'workflow_step:read',
+                'workflow_run:read'
+            ]
+        ),
+        (
+            'Operator',
+            ARRAY[
+                'workflow:read',
+                'workflow:execute',
+                'workflow_step:read',
+                'workflow_run:read'
+            ]
+        ),
+        (
+            'Viewer',
+            ARRAY[
+                'workflow:read',
+                'workflow_step:read',
+                'workflow_run:read'
+            ]
+        )
+    ) AS m(role_name, permission_names)
+)
+
+INSERT INTO role_permissions (
+    role_id,
+    permission_id
+)
+
+SELECT r.id, p.id
 FROM roles r
-CROSS JOIN permissions p;
+CROSS JOIN permissions p
+WHERE r.name = 'Admin'
+
+UNION ALL
+
+-- Other roles receive explicit permissions.
+SELECT r.id, p.id
+FROM roles r
+JOIN role_permission_matrix m
+    ON r.name = m.role_name
+CROSS JOIN LATERAL
+    unnest(m.permission_names) AS pn(permission_name)
+JOIN permissions p
+    ON p.name = pn.permission_name;
+
+
+-- =========================================================
+-- TEAM_ROLES UNIQUE(team_id, role_id)
+-- =========================================================
+
+
+INSERT INTO team_roles (team_id, role_id)
+SELECT t.id, r.id
+FROM teams t
+JOIN organization_units ou
+    ON ou.org_unit_id = t.org_unit_id
+JOIN roles r
+    ON r.org_id = ou.org_id
+   AND r.name = CASE t.name
+       WHEN 'Team 1' THEN 'Manager'
+       WHEN 'Team 2' THEN 'Reviewer'
+       WHEN 'Team 3' THEN 'Operator'
+       WHEN 'Team 4' THEN 'Viewer'
+       WHEN 'Team 5' THEN 'Viewer'
+   END
+WHERE t.name IN (
+    'Team 1', 'Team 2', 'Team 3',
+    'Team 4', 'Team 5'
+);
+
+WITH numbered_users AS (
+    SELECT
+        user_id,
+        org_unit_id,
+        ROW_NUMBER() OVER (
+            PARTITION BY org_unit_id
+            ORDER BY user_id
+        ) AS rn
+    FROM users
+)
+INSERT INTO user_teams (user_id, team_id)
+SELECT nu.user_id, t.id
+FROM numbered_users nu
+JOIN teams t
+    ON t.org_unit_id = nu.org_unit_id
+   AND t.name = 'Team ' || (
+       ((nu.rn - 1) % 5) + 1
+   )::text;
 
 -- =========================================================
 -- USER_ROLES UNIQUE(user_id, role_id)
 -- One role per user
 -- =========================================================
 
-INSERT INTO user_roles(user_id, role_id)
-SELECT
-    u.user_id,
-    ((row_number() OVER()) % 2500) + 1
-FROM users u;
+-- 6. Assign every user one direct role
+-- belonging to their own organization.
+--
+-- Approximate distribution:
+-- Admin:     1%
+-- Manager:   9%
+-- Reviewer: 20%
+-- Operator: 30%
+-- Viewer:   40%
+
+WITH numbered_users AS (
+    SELECT
+        user_id,
+        org_id,
+        ROW_NUMBER() OVER (
+            PARTITION BY org_id
+            ORDER BY user_id
+        ) AS rn
+    FROM users
+),
+assigned_roles AS (
+    SELECT
+        user_id,
+        org_id,
+        CASE
+            WHEN (rn - 1) % 100 = 0
+                THEN 'Admin'
+            WHEN (rn - 1) % 100 < 10
+                THEN 'Manager'
+            WHEN (rn - 1) % 100 < 30
+                THEN 'Reviewer'
+            WHEN (rn - 1) % 100 < 60
+                THEN 'Operator'
+            ELSE 'Viewer'
+        END AS role_name
+    FROM numbered_users
+)
+INSERT INTO user_roles (user_id, role_id)
+SELECT ar.user_id, r.id
+FROM assigned_roles ar
+JOIN roles r
+    ON r.org_id = ar.org_id
+   AND r.name = ar.role_name;
 
 -- =========================================================
 -- WORKFLOWS (200K)

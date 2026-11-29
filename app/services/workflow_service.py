@@ -1,31 +1,151 @@
-from app.repositories.workflow_repository import WorkflowRepository
-from app.schemas.workflows import WorkflowCreate
+from sqlalchemy.orm import Session
+
+from app.repositories.workflow_repository import WorkflowRepository, WorkflowRegionRepository
+from app.repositories.region_repository import RegionRepository
+from app.schemas.workflows import WorkflowCreate, WorkflowFetch, FetchWorkflowResponse
 from app.schemas.auth import CurrentUser
+from app.models.workflow import Workflow
+from app.exceptions.exceptions.workflows import WorkflowAlreadyExists, WorkflowNotFound
+from app.exceptions.exceptions.auth import UserNotAuthorizedException
 
 
 class WorkflowService:
-    def __init__(self, workflow_repository: WorkflowRepository):
-        self.workflow = workflow_repository
+    def __init__(
+            self, 
+            workflow_repository: WorkflowRepository, 
+            region_repository: RegionRepository, 
+            workflow_region_repository: WorkflowRegionRepository, 
+            session: Session
+        ):
+        
+        self.workflow_repository = workflow_repository
+        self.region_repository = region_repository
+        self.workflow_region_repository = workflow_region_repository
+        self.session = session
 
     def create_workflow(self, workflow: WorkflowCreate, current_user: CurrentUser):
         """Create a new workflow"""
 
         try:
-            # Begin a transaction (if using a database transaction)
-
             # Check if the workflow already exists
-            existing_workflow = self.workflow.get_by_name_and_org_unit(workflow, current_user.org_unit_id)
+            existing_workflow = self.workflow_repository.get_workflow_by_name_and_org_unit(workflow.name, current_user.org_unit_id)
 
             if existing_workflow:
-                raise ValueError("Workflow already exists")
+                raise WorkflowAlreadyExists()
+            
+            # Create a workflow model
+            new_workflow = Workflow(
+                org_id = current_user.org_id,
+                org_unit_id = current_user.org_unit_id,
+                name = workflow.name,
+                description = workflow.description,
+                created_by = current_user.user_id
+            )
 
             # Create the workflow
-            created = self.workflow.create(workflow.name, current_user)
+            created_workflow = self.workflow_repository.create_new_workflow(new_workflow)
 
-        except Exception as e:
-            # Rollback any changes if necessary (if using a database transaction)
-            raise ValueError(f"Error creating workflow: {str(e)}")
-        else:
-            # Commit the transaction if everything is successful (if using a database transaction)
-            return created
+            # Add workflow regions
+            region_codes = workflow.region_codes
+            
+            regions = self.region_repository.get_by_codes(region_codes)
+
+            # Create workflow regions
+            self.workflow_region_repository.create_workflow_region_mapping(created_workflow, regions)
+
+            self.session.commit()
+
+            self.session.refresh(created_workflow)
+
+            return created_workflow
+        
+        except Exception:
+            self.session.rollback()
+            raise
+
+
+    def update_workflow(self, workflow_id: int, workflow: WorkflowCreate, current_user: CurrentUser):
+        """Update an existing workflow"""
+
+        try:
+            existing_workflow = self.workflow_repository.get_workflow_by_id(workflow_id)
+
+            if not existing_workflow:
+                raise WorkflowNotFound()
+
+            if (existing_workflow.org_id != current_user.org_id) or (existing_workflow.org_unit_id != current_user.org_unit_id):
+                raise UserNotAuthorizedException()
+
+            # Update the workflow details
+            existing_workflow.name = workflow.name
+            existing_workflow.description = workflow.description
+            existing_workflow.updated_by = current_user.user_id
+
+            # Update the workflow
+            updated_workflow = self.workflow_repository.update(existing_workflow)
+
+            # Update workflow regions
+            region_codes = workflow.region_codes
+            
+            regions = self.region_repository.get_by_codes(region_codes)
+
+            # Update workflow regions
+            self.workflow_region_repository.update_workflow_region_mapping(updated_workflow, regions)
+
+            self.session.commit()
+
+            self.session.refresh(updated_workflow)
+
+            return updated_workflow
+        except Exception:
+            self.session.rollback()
+            raise
     
+
+    def fetch_workflow(self, workflow: WorkflowFetch, current_user: CurrentUser):
+
+        rows = self.workflow_repository.fetch_workflow_by_search_criteria(workflow, current_user)
+
+        return [
+            FetchWorkflowResponse(
+                id=workflow.id,
+                org_id=current_user.org_id,
+                org_name=org_name,
+                org_unit_id=workflow.org_unit_id,
+                org_unit_name=org_unit_name,
+                name=workflow.name,
+                description=workflow.description,
+                is_active=workflow.is_active,
+                created_on=workflow.created_on,
+                created_by_name=created_by_name,
+            )
+            for workflow, created_by_name, org_name, org_unit_name in rows
+        ]
+
+
+    def get_workflow_by_id(self, workflow_id: int, current_user: CurrentUser):
+        """Get a workflow by its ID"""
+
+        workflow = self.workflow_repository.get_workflow_by_id(workflow_id, current_user.org_id, current_user.org_unit_id)
+
+        if not workflow:
+            raise WorkflowNotFound()
+
+        return workflow
+    
+
+    def delete_workflow(self, workflow_id: int, current_user: CurrentUser):
+        """Delete a workflow by its ID"""
+
+        try:
+            workflow = self.workflow_repository.get_workflow_by_id(workflow_id)
+
+            if (workflow.org_id != current_user.org_id) or (workflow.org_unit_id != current_user.org_unit_id):
+                raise UserNotAuthorizedException()
+
+            self.workflow_repository.delete(workflow_id, current_user.user_id)
+            self.session.commit()
+            return {"status": "success", "message": f"Workflow with ID {workflow_id} has been deleted."}
+        except Exception:
+            self.session.rollback()
+            raise

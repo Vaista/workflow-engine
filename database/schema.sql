@@ -5,8 +5,8 @@ CREATE TYPE workflow_status AS ENUM ('pending', 'active', 'failed', 'cancelled',
 
 CREATE TABLE regions (
     region_id SERIAL PRIMARY KEY not null,
-    name varchar(10) UNIQUE not null,
-    code varchar(5) UNIQUE not null
+    name varchar(60) UNIQUE not null,
+    code varchar(10) UNIQUE not null
 );
 
 CREATE TABLE organizations (
@@ -21,11 +21,12 @@ CREATE TABLE organization_units (
     region_id int REFERENCES regions(region_id),
     name varchar(40) NOT NULL,
     address varchar(120) NOT NULL,
-    UNIQUE(org_id, name)
+    CONSTRAINT uq_org_unit_org_id_name UNIQUE (org_id, name)
 );
 
 CREATE TABLE users (
     user_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id int REFERENCES organizations(org_id),
     org_unit_id int REFERENCES organization_units(org_unit_id),
     name varchar(60) not null,
     email TEXT UNIQUE NOT NULL,
@@ -40,39 +41,51 @@ CREATE TABLE teams (
     id SERIAL PRIMARY KEY not null,
     org_unit_id int REFERENCES organization_units(org_unit_id),
     name varchar(30),
-    UNIQUE(org_unit_id, name)
+    CONSTRAINT uq_org_unit_team_name UNIQUE (org_unit_id, name)
 );
 
 CREATE TABLE user_teams (
     id SERIAL PRIMARY KEY not null,
     user_id UUID REFERENCES users(user_id),
-    team_id int REFERENCES teams(id)
+    team_id int REFERENCES teams(id),
+    UNIQUE (user_id, team_id)
 );
 
 CREATE TABLE roles (
     id SERIAL PRIMARY KEY NOT NULL,
     org_id int REFERENCES organizations(org_id),
     name varchar(20) not null,
-    UNIQUE(org_id, name)
+    CONSTRAINT uq_org_role_name UNIQUE (org_id, name)
 );
 
 CREATE TABLE permissions (
     id SERIAL PRIMARY KEY NOT NULL,
-    name varchar(20) UNIQUE NOT NULL
+    name varchar(80) UNIQUE NOT NULL
 );
 
 CREATE TABLE role_permissions(
     id SERIAL PRIMARY KEY NOT NULL,
     role_id int REFERENCES roles(id),
     permission_id int REFERENCES permissions(id),
-    UNIQUE(role_id, permission_id)
+    CONSTRAINT uq_role_permission UNIQUE (role_id, permission_id)
 );
 
 CREATE TABLE user_roles (
     id SERIAL PRIMARY KEY NOT NULL,
     user_id UUID REFERENCES users(user_id),
     role_id int REFERENCES roles(id),
-    UNIQUE(user_id, role_id)
+    CONSTRAINT uq_user_role UNIQUE (user_id, role_id)
+);
+
+CREATE TABLE team_roles (
+    id SERIAL PRIMARY KEY NOT NULL,
+    team_id int REFERENCES teams(id),
+    role_id int REFERENCES roles(id),
+    CONSTRAINT uq_team_role UNIQUE (team_id, role_id)
+);
+
+CREATE TABLE platform_admins (
+    user_id UUID PRIMARY KEY REFERENCES users(user_id)
 );
 
 CREATE TABLE workflows (
@@ -84,6 +97,8 @@ CREATE TABLE workflows (
     is_active BOOLEAN DEFAULT false,
     created_by UUID REFERENCES users(user_id),
     created_on timestamp DEFAULT current_timestamp,
+    updated_by UUID REFERENCES users(user_id) default NULL,
+    updated_on timestamp DEFAULT NULL,
     is_deleted BOOLEAN DEFAULT false,
     deleted_at timestamp,
     deleted_by UUID REFERENCES users(user_id)
@@ -96,13 +111,14 @@ CREATE TABLE workflow_steps (
     step_name varchar(30) NOT NULL,
     step_description varchar(255) DEFAULT NULL,
     step_config jsonb,
-    UNIQUE(workflow_id, step_number)
+    CONSTRAINT uq_workflow_step_number UNIQUE (workflow_id, step_number)
 );
 
 CREATE TABLE workflow_regions (
     id SERIAL PRIMARY KEY NOT NULL,
     workflow_id INT REFERENCES workflows(id),
-    region_id INT REFERENCES regions(region_id)
+    region_id INT REFERENCES regions(region_id),
+    CONSTRAINT uq_workflow_region_ids UNIQUE (workflow_id, region_id)
 );
 
 CREATE TABLE workflow_runs (
@@ -134,7 +150,7 @@ CREATE INDEX idx_org_units_org_region
 ON organization_units(org_id, region_id);
 
 CREATE INDEX users_org_unit_id
-ON users(org_unit_id);
+ON users(org_id, org_unit_id);
 
 CREATE INDEX users_teams_team_id
 ON user_teams(team_id);
@@ -155,3 +171,13 @@ ON workflow_runs(workflow_id, status, started_at DESC);
 
 CREATE INDEX idx_workflow_log
 ON workflow_logs(workflow_run_id, execution_timestamp DESC);
+
+CREATE UNIQUE INDEX uq_workflows_live_name_per_unit
+ON workflows (org_unit_id, name)
+WHERE is_deleted = false;
+
+CREATE INDEX users_teams_team_id
+ON user_teams(team_id);
+
+CREATE INDEX IF NOT EXISTS idx_user_teams_user_id
+ON user_teams(user_id);

@@ -1,0 +1,21 @@
+from app.exceptions.exceptions.base import AppException
+
+
+class WorkflowAlreadyExists(AppException):
+    pass
+
+
+class WorkflowNotFound(AppException):
+    pass
+
+
+class DuplicateWorkflowStepNumber(AppException):
+    pass
+
+
+class InvalidWorkflowStepNumber(AppException):
+    pass
+
+
+class WorkflowStepNotFound(AppException):
+    pass
