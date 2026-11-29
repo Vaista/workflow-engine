@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, status
 from app.services.workflow_service import WorkflowService
 from app.schemas.workflows import WorkflowResponse, WorkflowCreate, WorkflowFetch, FetchWorkflowResponse, WorkflowUpdateResponse
 from app.schemas.auth import CurrentUser
-from app.provider.auth import get_current_user
+from app.provider.auth import get_current_user, require_permission
 from app.provider.services import get_workflow_service
 
 
@@ -19,10 +19,9 @@ router = APIRouter(prefix="/workflows", tags=["Workflows"])
 )
 def fetch_workflows(
     workflow: WorkflowFetch,
-    current_user: CurrentUser = Depends(get_current_user),
+    current_user: CurrentUser = Depends(require_permission("workflow:read")),
     workflow_service: WorkflowService = Depends(get_workflow_service)
 ):
-    
     return workflow_service.fetch_workflow(workflow, current_user)
 
 
@@ -33,7 +32,7 @@ def fetch_workflows(
 )
 def create_workflow(
     workflow: WorkflowCreate,
-    current_user: CurrentUser = Depends(get_current_user),
+    current_user: CurrentUser = Depends(require_permission("workflow:create")),
     workflow_service: WorkflowService = Depends(get_workflow_service)
 ):
 

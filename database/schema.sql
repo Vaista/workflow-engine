@@ -41,39 +41,47 @@ CREATE TABLE teams (
     id SERIAL PRIMARY KEY not null,
     org_unit_id int REFERENCES organization_units(org_unit_id),
     name varchar(30),
-    UNIQUE(org_unit_id, name)
+    CONSTRAINT uq_org_unit_team_name UNIQUE (org_unit_id, name)
 );
 
 CREATE TABLE user_teams (
     id SERIAL PRIMARY KEY not null,
     user_id UUID REFERENCES users(user_id),
-    team_id int REFERENCES teams(id)
+    team_id int REFERENCES teams(id),
+    UNIQUE (user_id, team_id)
 );
 
 CREATE TABLE roles (
     id SERIAL PRIMARY KEY NOT NULL,
     org_id int REFERENCES organizations(org_id),
     name varchar(20) not null,
-    UNIQUE(org_id, name)
+    CONSTRAINT uq_org_role_name UNIQUE (org_id, name)
 );
 
 CREATE TABLE permissions (
     id SERIAL PRIMARY KEY NOT NULL,
-    name varchar(20) UNIQUE NOT NULL
+    name varchar(80) UNIQUE NOT NULL
 );
 
 CREATE TABLE role_permissions(
     id SERIAL PRIMARY KEY NOT NULL,
     role_id int REFERENCES roles(id),
     permission_id int REFERENCES permissions(id),
-    UNIQUE(role_id, permission_id)
+    CONSTRAINT uq_role_permission UNIQUE (role_id, permission_id)
 );
 
 CREATE TABLE user_roles (
     id SERIAL PRIMARY KEY NOT NULL,
     user_id UUID REFERENCES users(user_id),
     role_id int REFERENCES roles(id),
-    UNIQUE(user_id, role_id)
+    CONSTRAINT uq_user_role UNIQUE (user_id, role_id)
+);
+
+CREATE TABLE team_roles (
+    id SERIAL PRIMARY KEY NOT NULL,
+    team_id int REFERENCES teams(id),
+    role_id int REFERENCES roles(id),
+    CONSTRAINT uq_team_role UNIQUE (team_id, role_id)
 );
 
 CREATE TABLE workflows (
@@ -163,3 +171,9 @@ ON workflow_logs(workflow_run_id, execution_timestamp DESC);
 CREATE UNIQUE INDEX uq_workflows_live_name_per_unit
 ON workflows (org_unit_id, name)
 WHERE is_deleted = false;
+
+CREATE INDEX users_teams_team_id
+ON user_teams(team_id);
+
+CREATE INDEX IF NOT EXISTS idx_user_teams_user_id
+ON user_teams(user_id);

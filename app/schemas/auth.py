@@ -8,8 +8,6 @@ class CurrentUser(BaseModel):
     org_unit_id: int
     name: str
     email: EmailStr
-    roles: list[str] = []
-    permissions: set[str] = []
     is_active: bool
 
 

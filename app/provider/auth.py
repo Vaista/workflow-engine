@@ -3,11 +3,12 @@ from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 import jwt
 
-
 from app.repositories.user_repository import UserRepository
-from app.provider.services import get_user_repository
+from app.repositories.permissions_repository import PermissionRepository
+from app.provider.services import get_user_repository, get_permission_repository
 from app.core.security import decode_access_token
 from app.core.config import settings
+from app.models.user import Users
 
 
 bearer_scheme = HTTPBearer()
@@ -44,3 +45,26 @@ def get_current_user(
 
     return user
 
+
+def require_permission(permission: str):
+
+    def check_permission(
+        current_user: Users = Depends(get_current_user),
+        permission_repository: PermissionRepository = Depends(
+            get_permission_repository
+        ),
+    ) -> Users:
+
+        permissions = permission_repository.get_user_permissions(
+            current_user.user_id
+        )
+
+        if permission not in permissions:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Insufficient permissions",
+            )
+
+        return current_user
+
+    return check_permission
