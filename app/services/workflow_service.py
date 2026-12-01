@@ -68,13 +68,10 @@ class WorkflowService:
         """Update an existing workflow"""
 
         try:
-            existing_workflow = self.workflow_repository.get_workflow_by_id(workflow_id)
+            existing_workflow = self.workflow_repository.get_workflow_by_id(workflow_id, current_user.org_id, current_user.org_unit_id)
 
             if not existing_workflow:
                 raise WorkflowNotFound()
-
-            if (existing_workflow.org_id != current_user.org_id) or (existing_workflow.org_unit_id != current_user.org_unit_id):
-                raise UserNotAuthorizedException()
 
             # Update the workflow details
             existing_workflow.name = workflow.name
@@ -138,10 +135,10 @@ class WorkflowService:
         """Delete a workflow by its ID"""
 
         try:
-            workflow = self.workflow_repository.get_workflow_by_id(workflow_id)
+            workflow = self.workflow_repository.get_workflow_by_id(workflow_id, current_user.org_id, current_user.org_unit_id)
 
-            if (workflow.org_id != current_user.org_id) or (workflow.org_unit_id != current_user.org_unit_id):
-                raise UserNotAuthorizedException()
+            if not workflow:
+                raise WorkflowNotFound()
 
             self.workflow_repository.delete(workflow_id, current_user.user_id)
             self.session.commit()

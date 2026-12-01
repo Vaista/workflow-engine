@@ -32,7 +32,7 @@ class WorkflowRepository:
                 selectinload(Workflow.steps)
                 ,selectinload(Workflow.regions).selectinload(WorkflowRegion.region)
             )
-            .where(Workflow.id == workflow_id, Workflow.org_id == org_id, Workflow.org_unit_id != org_unit_id, Workflow.is_deleted==False)
+            .where(Workflow.id == workflow_id, Workflow.org_id == org_id, Workflow.org_unit_id == org_unit_id, Workflow.is_deleted==False)
         )
         result = self.session.execute(stmt).scalar_one_or_none()
         return result

@@ -49,7 +49,7 @@ class Permissions(Base):
     __tablename__ = "permissions"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    name: Mapped[str] = mapped_column(VARCHAR(80), nullable=False)
+    name: Mapped[str] = mapped_column(VARCHAR(80), nullable=False, unique=True)
 
 
 class RolePermissions(Base):

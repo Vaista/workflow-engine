@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 from app.exceptions.exceptions.regions import RegionNotFoundException
 from app.repositories.organization_repository import OrganizationRepository
 from app.repositories.region_repository import RegionRepository
+from app.schemas.auth import CurrentUser
 from app.schemas.organizations import OrganizationCreate, OrganizationUnitCreate
 from app.exceptions.exceptions.organizations import OrganizationAlreadyExistsException, OrganizationNotFoundException, OrganizationUnitAlreadyExistsException
 
@@ -18,6 +19,8 @@ class OrganizationService:
         self.region_repository = region_repository
 
     def get_organization(self, organization_id: int):
+        """Fetch an organization by its ID"""
+
         return self.organization_repository.get_organization(organization_id)
 
     def create_organization(self, organization: OrganizationCreate):
