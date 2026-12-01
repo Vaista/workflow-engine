@@ -69,7 +69,7 @@ class PermissionRepository:
 
         return set(user_permissions) | set(team_permissions)
 
-    def is_plateform_admin(self, user_id: UUID) -> bool:
+    def is_platform_admin(self, user_id: UUID) -> bool:
 
         stmt = select(PlatformAdmins).where(PlatformAdmins.user_id == user_id)
 

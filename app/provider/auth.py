@@ -68,7 +68,7 @@ def is_platform_admin(
     permission_repository: PermissionRepository = Depends(get_permission_repository),
 ) -> Users:
 
-    if not permission_repository.is_plateform_admin(current_user.user_id):
+    if not permission_repository.is_platform_admin(current_user.user_id):
         raise UserNotAuthorizedException()
 
     return current_user

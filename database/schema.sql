@@ -176,8 +176,5 @@ CREATE UNIQUE INDEX uq_workflows_live_name_per_unit
 ON workflows (org_unit_id, name)
 WHERE is_deleted = false;
 
-CREATE INDEX users_teams_team_id
-ON user_teams(team_id);
-
 CREATE INDEX IF NOT EXISTS idx_user_teams_user_id
 ON user_teams(user_id);
