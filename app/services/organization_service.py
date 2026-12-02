@@ -21,7 +21,10 @@ class OrganizationService:
     def get_organization(self, organization_id: int):
         """Fetch an organization by its ID"""
 
-        return self.organization_repository.get_organization(organization_id)
+        org = self.organization_repository.get_organization(organization_id)
+        if not org:
+            raise OrganizationNotFoundException()
+        return org
 
     def create_organization(self, organization: OrganizationCreate):
         try:

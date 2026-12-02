@@ -5,7 +5,7 @@ from typing import Annotated
 class OrganizationResponse(BaseModel):
     org_id: int
     name: str
-    address: str
+    address: str = None
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -15,7 +15,7 @@ class OrganizationUnitResponse(BaseModel):
     org_unit_id: int
     region_id: int
     name: str
-    address: str
+    address: str = None
 
     model_config = ConfigDict(from_attributes=True)
 
