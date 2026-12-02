@@ -20,8 +20,8 @@ CREATE TABLE organization_units (
     org_id int REFERENCES organizations(org_id),
     region_id int REFERENCES regions(region_id),
     name varchar(40) NOT NULL,
-    address varchar(120) NOT NULL,
-    CONSTRAINT uq_org_unit_org_id_name UNIQUE (org_id, name)
+    address varchar(120),
+    CONSTRAINT uq_org_unit_org_id_name UNIQUE (org_id, region_id, name)
 );
 
 CREATE TABLE users (

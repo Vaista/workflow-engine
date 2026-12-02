@@ -22,7 +22,7 @@ class WorkflowStepService:
     def create_workflow_step(self, workflow_id: int, step: WorkflowStepCreate, current_user: CurrentUser):
         try:
             # Check if the workflow exists
-            workflow = self.workflow_repository.get_workflow_by_id(workflow_id)
+            workflow = self.workflow_repository.get_workflow_by_id(workflow_id, current_user.org_id, current_user.org_unit_id)
             if not workflow:
                 raise WorkflowNotFound()
 
@@ -56,7 +56,7 @@ class WorkflowStepService:
     def update_workflow_step(self, workflow_id: int, step: WorkflowStepCreate, current_user: CurrentUser):
         try:
             # Check if the workflow exists
-            workflow = self.workflow_repository.get_workflow_by_id(workflow_id)
+            workflow = self.workflow_repository.get_workflow_by_id(workflow_id, current_user.org_id, current_user.org_unit_id)
             if not workflow:
                 raise WorkflowNotFound()
 
@@ -83,7 +83,7 @@ class WorkflowStepService:
     def delete_workflow_step(self, workflow_id: int, step_number: int, current_user: CurrentUser):
         try:
             # Check if the workflow exists
-            workflow = self.workflow_repository.get_workflow_by_id(workflow_id)
+            workflow = self.workflow_repository.get_workflow_by_id(workflow_id, current_user.org_id, current_user.org_unit_id)
             if not workflow:
                 raise WorkflowNotFound()
 
