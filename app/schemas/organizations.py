@@ -10,6 +10,16 @@ class OrganizationResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class OrganizationUnitResponse(BaseModel):
+    org_id: int
+    org_unit_id: int
+    region_id: int
+    name: str
+    address: str
+
+    model_config = ConfigDict(from_attributes=True)
+
+
 class OrganizationCreate(BaseModel):
     name: Annotated[str, Field(min_length=3, max_length=30)]
     address: str | None = Field(default=None, max_length=255)
