@@ -35,9 +35,9 @@ class OrganizationService:
             self.session.rollback()
             raise e
 
-    def create_organization_unit(self, organization_id: int, unit: OrganizationUnitCreate):
+    def create_organization_unit(self, unit: OrganizationUnitCreate, current_user: CurrentUser):
         try:
-            org = self.organization_repository.get_organization(organization_id)
+            org = self.organization_repository.get_organization(current_user.org_id)
             region_code = unit.region_code
             region = self.region_repository.get_region_by_code(region_code)
             if not region: 
@@ -45,10 +45,10 @@ class OrganizationService:
             name = unit.name
             if not org:
                 raise OrganizationNotFoundException()
-            unit_name = self.organization_repository.get_organization_unit_by_name(organization_id, region.region_id, name)
+            unit_name = self.organization_repository.get_organization_unit_by_name(current_user.org_id, region.region_id, name)
             if unit_name:
                 raise OrganizationUnitAlreadyExistsException()
-            unit = self.organization_repository.create_organization_unit(organization_id, unit, region.region_id)
+            unit = self.organization_repository.create_organization_unit(current_user.org_id, unit, region.region_id)
             self.session.commit()
             return unit
         except Exception as e:
