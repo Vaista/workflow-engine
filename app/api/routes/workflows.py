@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, status
 
 
 from app.services.workflow_service import WorkflowService
-from app.schemas.workflows import WorkflowResponse, WorkflowCreate, WorkflowFetch, FetchWorkflowResponse, WorkflowUpdateResponse
+from app.schemas.workflows import WorkflowResponse, WorkflowCreate, WorkflowFetch, FetchWorkflowResponse, WorkflowStatusUpdate, WorkflowUpdateResponse
 from app.schemas.auth import CurrentUser
 from app.provider.auth import get_current_user, require_permission
 from app.provider.services import get_workflow_service
@@ -39,6 +39,21 @@ def create_workflow(
     created_workflow = workflow_service.create_workflow(workflow, current_user)
 
     return created_workflow
+
+
+@router.post(
+    "/status/update",
+    response_model=WorkflowResponse,
+    status_code=status.HTTP_200_OK
+)
+def update_workflow_status(
+    workflow_status_update: WorkflowStatusUpdate,
+    current_user: CurrentUser = Depends(require_permission("workflow:update")),
+    workflow_service: WorkflowService = Depends(get_workflow_service)
+):
+    updated_workflow = workflow_service.update_workflow_status(workflow_status_update, current_user)
+
+    return updated_workflow
 
 
 @router.post(
