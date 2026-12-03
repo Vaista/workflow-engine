@@ -45,6 +45,7 @@ class WorkflowRepository:
 
     def update(self, workflow: Workflow):
         # Update an existing workflow
+        workflow.updated_on = func.now()
         self.session.flush()
         return workflow
 

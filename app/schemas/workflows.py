@@ -23,6 +23,11 @@ class WorkflowFetch(BaseModel):
     offset: int = 0
 
 
+class WorkflowStatusUpdate(BaseModel):
+    id: int
+    is_active: bool
+    
+
 class FetchWorkflowResponse(BaseModel):
     id: int
     org_id: int | None = None

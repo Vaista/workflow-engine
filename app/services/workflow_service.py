@@ -2,7 +2,7 @@ from sqlalchemy.orm import Session
 
 from app.repositories.workflow_repository import WorkflowRepository, WorkflowRegionRepository
 from app.repositories.region_repository import RegionRepository
-from app.schemas.workflows import WorkflowCreate, WorkflowFetch, FetchWorkflowResponse
+from app.schemas.workflows import WorkflowCreate, WorkflowFetch, FetchWorkflowResponse, WorkflowStatusUpdate
 from app.schemas.auth import CurrentUser
 from app.models.workflow import Workflow
 from app.exceptions.exceptions.workflows import WorkflowAlreadyExists, WorkflowNotFound
@@ -143,6 +143,29 @@ class WorkflowService:
             self.workflow_repository.delete(workflow_id, current_user.user_id)
             self.session.commit()
             return {"status": "success", "message": f"Workflow with ID {workflow_id} has been deleted."}
+        except Exception:
+            self.session.rollback()
+            raise
+
+    def update_workflow_status(self, workflow_status_update: WorkflowStatusUpdate, current_user: CurrentUser):
+        """Update the status of a workflow"""
+
+        try:
+            workflow = self.workflow_repository.get_workflow_by_id(workflow_status_update.id, current_user.org_id, current_user.org_unit_id)
+
+            if not workflow:
+                raise WorkflowNotFound()
+
+            # Update the workflow status
+            workflow.is_active = workflow_status_update.is_active
+            workflow.updated_by = current_user.user_id
+
+            updated_workflow = self.workflow_repository.update(workflow)
+
+            self.session.commit()
+            self.session.refresh(updated_workflow)
+
+            return updated_workflow
         except Exception:
             self.session.rollback()
             raise
