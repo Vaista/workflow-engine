@@ -1,4 +1,5 @@
 from sqlalchemy.orm import Session
+from sqlalchemy import select
 
 from app.models.workflow import WorkflowStep
 from app.schemas.workflow_steps import WorkflowStepCreate
@@ -7,6 +8,11 @@ from app.schemas.workflow_steps import WorkflowStepCreate
 class WorkflowStepRepository:
     def __init__(self, session: Session):
         self.session = session
+
+
+    def get_workflow_steps(self, workflow_id: int):
+        stmt = select(WorkflowStep).where(WorkflowStep.workflow_id == workflow_id).order_by(WorkflowStep.step_number)
+        return self.session.execute(stmt).scalars().all()
 
     def create_workflow_step(self, workflow_id: int, step: WorkflowStepCreate):
 

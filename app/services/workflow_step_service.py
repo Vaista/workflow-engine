@@ -19,6 +19,21 @@ class WorkflowStepService:
         self.workflow_step_repository = workflow_step_repository
 
 
+    def get_workflow_steps(self, workflow_id: int, current_user: CurrentUser):
+        # Check if the workflow exists
+        workflow = self.workflow_repository.get_workflow_by_id(workflow_id, current_user.org_id, current_user.org_unit_id)
+        if not workflow:
+            raise WorkflowNotFound()
+
+        if (current_user.org_id != workflow.org_id) or (current_user.org_unit_id !=  workflow.org_unit_id):
+            raise UserNotAuthorizedException()
+
+        # Get the workflow steps
+        steps = self.workflow_step_repository.get_workflow_steps(workflow_id)
+
+        return steps
+
+
     def create_workflow_step(self, workflow_id: int, step: WorkflowStepCreate, current_user: CurrentUser):
         try:
             # Check if the workflow exists
