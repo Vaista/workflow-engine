@@ -124,3 +124,21 @@ def create_workflow_run(
     return workflow_service.create_workflow_run(
         workflow_id, current_user
     )
+
+
+@router.get(
+    "/{workflow_id}/runs/{run_id}",
+    response_model=WorkflowRunResponse,
+    status_code=status.HTTP_200_OK
+)
+def get_workflow_run(
+    workflow_id: int,
+    run_id: int,
+    current_user: CurrentUser = Depends(
+        require_permission("workflow_run:read")
+    ),
+    workflow_service: WorkflowService = Depends(get_workflow_service)
+):
+    return workflow_service.get_workflow_run(
+        workflow_id, run_id, current_user
+    )
