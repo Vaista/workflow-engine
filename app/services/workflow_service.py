@@ -1,12 +1,17 @@
+import uuid
+
+from datetime import datetime
 from sqlalchemy.orm import Session
 
+from app.models.workflow_runs import WorkflowRun
 from app.repositories.workflow_repository import WorkflowRepository, WorkflowRegionRepository
+from app.repositories.workflow_run_repository import WorkflowRunRepository
 from app.repositories.region_repository import RegionRepository
+from app.repositories.workflow_step_repository import WorkflowStepRepository
 from app.schemas.workflows import WorkflowCreate, WorkflowFetch, FetchWorkflowResponse, WorkflowStatusUpdate
 from app.schemas.auth import CurrentUser
 from app.models.workflow import Workflow
-from app.exceptions.exceptions.workflows import WorkflowAlreadyExists, WorkflowNotFound
-from app.exceptions.exceptions.auth import UserNotAuthorizedException
+from app.exceptions.exceptions.workflows import WorkflowAlreadyExists, WorkflowInactive, WorkflowNotFound, WorkflowStepsMissing
 
 
 class WorkflowService:
@@ -14,13 +19,17 @@ class WorkflowService:
             self, 
             workflow_repository: WorkflowRepository, 
             region_repository: RegionRepository, 
-            workflow_region_repository: WorkflowRegionRepository, 
+            workflow_region_repository: WorkflowRegionRepository,
+            workflow_step_repository: WorkflowStepRepository,
+            workflow_run_repository: WorkflowRunRepository,
             session: Session
         ):
         
         self.workflow_repository = workflow_repository
         self.region_repository = region_repository
         self.workflow_region_repository = workflow_region_repository
+        self.workflow_step_repository = workflow_step_repository
+        self.workflow_run_repository = workflow_run_repository
         self.session = session
 
     def create_workflow(self, workflow: WorkflowCreate, current_user: CurrentUser):
@@ -156,6 +165,11 @@ class WorkflowService:
             if not workflow:
                 raise WorkflowNotFound()
 
+            workflow_steps = self.workflow_step_repository.get_workflow_steps(workflow_status_update.id)
+
+            if len(workflow_steps) == 0:
+                raise WorkflowStepsMissing()
+
             # Update the workflow status
             workflow.is_active = workflow_status_update.is_active
             workflow.updated_by = current_user.user_id
@@ -166,6 +180,46 @@ class WorkflowService:
             self.session.refresh(updated_workflow)
 
             return updated_workflow
+        except Exception:
+            self.session.rollback()
+            raise
+
+
+    def create_workflow_run(self, workflow_id: int, current_user: CurrentUser):
+        """Create a new workflow run"""
+
+        try:
+            workflow = self.workflow_repository.get_workflow_by_id(workflow_id, current_user.org_id, current_user.org_unit_id)
+
+            if not workflow:
+                raise WorkflowNotFound()
+
+            if  workflow.is_active == False:
+                raise WorkflowInactive()
+
+            # Check if the workflow has no steps
+            workflow_steps = self.workflow_step_repository.get_workflow_steps(workflow.id)
+            if len(workflow_steps) == 0:
+                raise WorkflowStepsMissing()
+
+            # Create a new workflow run
+            workflow_run = WorkflowRun(
+                        workflow_id=workflow.id,
+                        trigger_type='manual',
+                        idempotency_key=str(uuid.uuid4()),
+                        status="pending",
+                        triggered_by_user_id=current_user.user_id,
+                        trigger_metadata={"triggered_by": str(current_user.user_id), "triggered_on": str(datetime.now().isoformat())}
+            )
+
+            print(workflow_run)
+            workflow_run = self.workflow_run_repository.create_workflow_run(workflow_run)
+            print("Workflow run created.")
+
+            self.session.commit()
+            self.session.refresh(workflow_run)
+
+            return workflow_run
         except Exception:
             self.session.rollback()
             raise

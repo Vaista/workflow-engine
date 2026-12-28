@@ -3,10 +3,12 @@ from fastapi.responses import JSONResponse
 
 from app.exceptions.exceptions.workflows import (
     WorkflowAlreadyExists,
+    WorkflowInactive,
     WorkflowNotFound,
     DuplicateWorkflowStepNumber,
     InvalidWorkflowStepNumber,
-    WorkflowStepNotFound
+    WorkflowStepNotFound,
+    WorkflowStepsMissing
 )
 
 
@@ -84,6 +86,38 @@ def register_workflow_handlers(app: FastAPI):
                 "error": {
                     "code": "WORKFLOW_STEP_NOT_FOUND",
                     "message": "Workflow step not found.",
+                }
+            },
+        )
+
+
+    @app.exception_handler(WorkflowStepsMissing)
+    async def workflow_steps_missing(
+        request: Request,
+        exc: WorkflowStepsMissing,
+    ):
+        return JSONResponse(
+            status_code=400,
+            content={
+                "error": {
+                    "code": "WORKFLOW_STEPS_MISSING",
+                    "message": "Workflow steps are missing.",
+                }
+            },
+        )
+
+
+    @app.exception_handler(WorkflowInactive)
+    async def workflow_inactive(
+        request: Request,
+        exc: WorkflowInactive,
+    ):
+        return JSONResponse(
+            status_code=400,
+            content={
+                "error": {
+                    "code": "WORKFLOW_INACTIVE",
+                    "message": "Workflow is inactive. Cannot create a run for an inactive workflow.",
                 }
             },
         )

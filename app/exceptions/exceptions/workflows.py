@@ -9,6 +9,10 @@ class WorkflowNotFound(AppException):
     pass
 
 
+class WorkflowInactive(AppException):
+    pass
+
+
 class DuplicateWorkflowStepNumber(AppException):
     pass
 
@@ -18,4 +22,8 @@ class InvalidWorkflowStepNumber(AppException):
 
 
 class WorkflowStepNotFound(AppException):
+    pass
+
+
+class WorkflowStepsMissing(AppException):
     pass

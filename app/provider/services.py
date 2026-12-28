@@ -3,6 +3,7 @@ from fastapi import Depends
 
 from app.repositories.organization_repository import OrganizationRepository
 from app.repositories.workflow_repository import WorkflowRepository, WorkflowRegionRepository
+from app.repositories.workflow_run_repository import WorkflowRunRepository
 from app.repositories.workflow_step_repository import WorkflowStepRepository
 from app.repositories.region_repository import RegionRepository
 from app.repositories.user_repository import UserRepository
@@ -34,11 +35,15 @@ def get_workflow_service(
 ) -> WorkflowService:
     workflow_repository = WorkflowRepository(session)
     workflow_region_repository = WorkflowRegionRepository(session)
+    workflow_step_repository = WorkflowStepRepository(session)
+    workflow_run_repository = WorkflowRunRepository(session)
     region_repository = RegionRepository(session)
 
     return WorkflowService(
         workflow_repository=workflow_repository,
         workflow_region_repository=workflow_region_repository,
+        workflow_step_repository=workflow_step_repository,
+        workflow_run_repository=workflow_run_repository,
         region_repository=region_repository,
         session=session,
     )

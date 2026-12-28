@@ -68,3 +68,13 @@ class WorkflowUpdateResponse(BaseModel):
     region_codes: list[str]
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class WorkflowRunResponse(BaseModel):
+    id: int
+    workflow_id: int
+    status: str
+    trigger_type: str | None
+    triggered_by_user_id: UUID | None
+
+    model_config = ConfigDict(from_attributes=True)
