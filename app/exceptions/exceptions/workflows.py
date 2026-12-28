@@ -27,3 +27,6 @@ class WorkflowStepNotFound(AppException):
 
 class WorkflowStepsMissing(AppException):
     pass
+
+class WorkflowRunNotFound(AppException):
+    pass

@@ -11,7 +11,7 @@ from app.repositories.workflow_step_repository import WorkflowStepRepository
 from app.schemas.workflows import WorkflowCreate, WorkflowFetch, FetchWorkflowResponse, WorkflowStatusUpdate
 from app.schemas.auth import CurrentUser
 from app.models.workflow import Workflow
-from app.exceptions.exceptions.workflows import WorkflowAlreadyExists, WorkflowInactive, WorkflowNotFound, WorkflowStepsMissing
+from app.exceptions.exceptions.workflows import WorkflowAlreadyExists, WorkflowInactive, WorkflowNotFound, WorkflowRunNotFound, WorkflowStepsMissing
 
 
 class WorkflowService:
@@ -167,7 +167,7 @@ class WorkflowService:
 
             workflow_steps = self.workflow_step_repository.get_workflow_steps(workflow_status_update.id)
 
-            if len(workflow_steps) == 0:
+            if len(workflow_steps) == 0 and workflow_status_update.is_active:
                 raise WorkflowStepsMissing()
 
             # Update the workflow status
@@ -212,9 +212,7 @@ class WorkflowService:
                         trigger_metadata={"triggered_by": str(current_user.user_id), "triggered_on": str(datetime.now().isoformat())}
             )
 
-            print(workflow_run)
             workflow_run = self.workflow_run_repository.create_workflow_run(workflow_run)
-            print("Workflow run created.")
 
             self.session.commit()
             self.session.refresh(workflow_run)
@@ -223,3 +221,19 @@ class WorkflowService:
         except Exception:
             self.session.rollback()
             raise
+
+
+    def get_workflow_run(self, workflow_id: int, run_id: int, current_user: CurrentUser):
+        """Get a specific workflow run for a given workflow"""
+
+        workflow = self.workflow_repository.get_workflow_by_id(workflow_id, current_user.org_id, current_user.org_unit_id)
+
+        if not workflow:
+            raise WorkflowNotFound()
+
+        workflow_run = self.workflow_run_repository.get_workflow_run_by_id(workflow_id, run_id)
+
+        if not workflow_run:
+            raise WorkflowRunNotFound()
+
+        return workflow_run # 5051040, 5001

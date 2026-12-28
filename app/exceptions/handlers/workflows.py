@@ -7,6 +7,7 @@ from app.exceptions.exceptions.workflows import (
     WorkflowNotFound,
     DuplicateWorkflowStepNumber,
     InvalidWorkflowStepNumber,
+    WorkflowRunNotFound,
     WorkflowStepNotFound,
     WorkflowStepsMissing
 )
@@ -118,6 +119,21 @@ def register_workflow_handlers(app: FastAPI):
                 "error": {
                     "code": "WORKFLOW_INACTIVE",
                     "message": "Workflow is inactive. Cannot create a run for an inactive workflow.",
+                }
+            },
+        )
+
+    @app.exception_handler(WorkflowRunNotFound)
+    async def workflow_run_not_found(
+        request: Request,
+        exc: WorkflowRunNotFound,
+    ):
+        return JSONResponse(
+            status_code=404,
+            content={
+                "error": {
+                    "code": "WORKFLOW_RUN_NOT_FOUND",
+                    "message": "Workflow run not found.",
                 }
             },
         )
