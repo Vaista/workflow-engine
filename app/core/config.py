@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     DB_NAME: str
 
     JWT_SECRET: str
+    REDIS_URL: str
 
 
     def get_database_url(self) -> str:

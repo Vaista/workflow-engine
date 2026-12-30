@@ -144,6 +144,43 @@ CREATE TABLE workflow_logs (
 
 
 
+CREATE TABLE workflow_step_runs (
+    id SERIAL PRIMARY KEY NOT NULL,
+
+    workflow_run_id INT NOT NULL
+        REFERENCES workflow_runs(id),
+
+    workflow_step_id INT NOT NULL
+        REFERENCES workflow_steps(id),
+
+    status VARCHAR(20) NOT NULL DEFAULT 'pending',
+
+    attempt_count INT NOT NULL DEFAULT 0,
+
+    queued_at TIMESTAMP,
+    started_at TIMESTAMP,
+    completed_at TIMESTAMP,
+
+    output JSONB,
+    error TEXT,
+
+    CONSTRAINT uq_workflow_step_run
+        UNIQUE (workflow_run_id, workflow_step_id),
+
+    CONSTRAINT ck_workflow_step_run_status
+        CHECK (status IN (
+            'pending',
+            'queued',
+            'active',
+            'completed',
+            'failed'
+        )),
+
+    CONSTRAINT ck_workflow_step_run_attempt_count
+        CHECK (attempt_count >= 0)
+);
+
+
 -- INDEXES
 
 CREATE INDEX idx_org_units_org_region
@@ -178,3 +215,9 @@ WHERE is_deleted = false;
 
 CREATE INDEX IF NOT EXISTS idx_user_teams_user_id
 ON user_teams(user_id);
+
+CREATE INDEX idx_workflow_step_runs_status
+ON workflow_step_runs(status, queued_at);
+
+CREATE INDEX idx_workflow_step_runs_run
+ON workflow_step_runs(workflow_run_id);

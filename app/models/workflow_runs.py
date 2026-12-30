@@ -1,11 +1,83 @@
+from typing import Any
+
 from app.db.base import Base
 from datetime import datetime
 from uuid import UUID
 from enum import Enum as PythonEnum
 from sqlalchemy.dialects.postgresql import ENUM
-from sqlalchemy import String, JSON, ForeignKey, func, DateTime
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import (
+    CheckConstraint,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    DateTime,
+    UniqueConstraint,
+    Index,
+    func
+)
+
+
+class WorkflowStepRun(Base):
+    __tablename__ = "workflow_step_runs"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+
+    workflow_run_id: Mapped[int] = mapped_column(
+        ForeignKey("workflow_runs.id"),
+        nullable=False
+    )
+
+    workflow_step_id: Mapped[int] = mapped_column(
+        ForeignKey("workflow_steps.id"),
+        nullable=False
+    )
+
+    status: Mapped[str] = mapped_column(
+        String(20),
+        nullable=False,
+        server_default="pending"
+    )
+
+    attempt_count: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        server_default="0"
+    )
+
+    queued_at: Mapped[datetime | None] = mapped_column(DateTime)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+    output: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    error: Mapped[str | None] = mapped_column(Text)
+
+    __table_args__ = (
+        UniqueConstraint(
+            "workflow_run_id",
+            "workflow_step_id",
+            name="uq_workflow_step_run"
+        ),
+        CheckConstraint(
+            "status IN ('pending', 'queued', 'active', 'completed', 'failed')",
+            name="ck_workflow_step_run_status"
+        ),
+        CheckConstraint(
+            "attempt_count >= 0",
+            name="ck_workflow_step_run_attempt_count"
+        ),
+        Index(
+            "idx_workflow_step_runs_status",
+            "status",
+            "queued_at"
+        ),
+        Index(
+            "idx_workflow_step_runs_run",
+            "workflow_run_id"
+        ),
+    )
 
 
 class WorkflowRunStatus(str, PythonEnum):
